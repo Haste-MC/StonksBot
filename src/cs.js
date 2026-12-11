@@ -158,17 +158,37 @@ const SPECIALS = [
 const pick = (list, random) => list[Math.floor(random() * list.length) % list.length];
 const fill = (line, r) => line.replaceAll('{name}', r.name ?? 'Jemand');
 
-/** Ein bis drei Zeilen Kommentar zu einem Match. */
-function comment(r, random = Math.random) {
+/** Ein bis `max` Zeilen Kommentar zu einem Match. */
+function comment(r, random = Math.random, max = 3) {
   if (!r) return '';
   const points = ratingPoints(r.rating) ?? 0;
   const tier = TIERS.find((t) => points >= t.min);
   const lines = [fill(pick(tier.lines, random), r)];
   for (const s of SPECIALS) {
-    if (lines.length >= 3) break;
+    if (lines.length >= max) break;
     if (s.when(r)) lines.push(fill(s.line, r));
   }
   return lines.join('\n');
+}
+
+/**
+ * Die Mitspieler der Verknüpften, die selbst nicht verknüpft sind – sie
+ * bekommen ihre Auswertung mit, auch ohne Leetify-Konto. Leetify wertet das
+ * Match für alle zehn Spieler aus, sobald EINER es hochgeladen hat.
+ *
+ * Nur das eigene Team: Die Gegner gehören nicht zur Runde der Freunde.
+ * Abschaltbar mit CS_SHOW_TEAM=false.
+ */
+function teammatesOf(match, linkedSteamIds) {
+  if (String(process.env.CS_SHOW_TEAM ?? 'true').toLowerCase() === 'false') return [];
+  const linked = new Set(linkedSteamIds.map(String));
+  const teams = new Set((match?.stats ?? [])
+    .filter((s) => linked.has(String(s.steam64_id)))
+    .map((s) => s.initial_team_number));
+  return (match?.stats ?? [])
+    .filter((s) => teams.has(s.initial_team_number) && !linked.has(String(s.steam64_id)))
+    .sort((a, b) => (b.leetify_rating ?? -Infinity) - (a.leetify_rating ?? -Infinity))
+    .map((s) => String(s.steam64_id));
 }
 
 // ---------------------------------------------------------------------------
@@ -280,6 +300,6 @@ function stopPolling() {
 
 module.exports = {
   POLL_MS, TIERS, SPECIALS,
-  ratingPoints, formatRating, playerIn, review, comment,
+  ratingPoints, formatRating, playerIn, review, comment, teammatesOf,
   link, latestOf, checkNew, startPolling, stopPolling,
 };

@@ -39,6 +39,32 @@ function playerBlock(r, userId, random) {
   return lines.join('\n');
 }
 
+/** Kurzfassung für einen Mitspieler: eine Zeile Werte, ein Spruch. */
+function mateBlock(r, random) {
+  return [
+    `**${r.name}** · Rating **${cs.formatRating(r.rating)}** · `
+      + `K/D/A ${r.kills}/${r.deaths}/${r.assists} · DPR ${num(r.dpr, 1)}`,
+    `> ${cs.comment(r, random, 1)}`,
+  ].join('\n');
+}
+
+/** Discord erlaubt 4096 Zeichen; Mitspieler fallen zuerst weg, der Link nie. */
+const DESCRIPTION_MAX = 4000;
+function fitDescription(main, mates, link) {
+  const build = (m) => [
+    main.join('\n\n'),
+    m.length ? `**👥 Mitspieler**\n${m.join('\n')}` : '',
+    link,
+  ].filter(Boolean).join('\n\n');
+  let shown = mates.slice();
+  let text = build(shown);
+  while (text.length > DESCRIPTION_MAX && shown.length) {
+    shown = shown.slice(0, -1);
+    text = build(shown);
+  }
+  return text.length > DESCRIPTION_MAX ? `${text.slice(0, DESCRIPTION_MAX - link.length - 3)}…\n\n${link}` : text;
+}
+
 /**
  * Die Match-Meldung, für einen oder mehrere Verknüpfte im selben Match.
  *
@@ -51,6 +77,11 @@ function buildMatchView(match, players, random = Math.random) {
     .filter((p) => p.review);
   if (!reviews.length) return null;
 
+  // Mitspieler ohne Verknüpfung (und oft ohne Leetify-Konto) kommen kürzer dazu.
+  const mates = cs.teammatesOf(match, reviews.map((p) => p.steamId))
+    .map((steamId) => cs.review(match, steamId))
+    .filter(Boolean);
+
   const scores = (match.team_scores ?? []).map((t) => t.score);
   const outcome = reviews[0].review.outcome;
   const finished = match.finished_at ? new Date(match.finished_at) : null;
@@ -60,10 +91,11 @@ function buildMatchView(match, players, random = Math.random) {
     .setTitle(`🎯 ${mapName(match.map_name)}${scores.length === 2 ? ` · ${scores[0]}:${scores[1]}` : ''}`
       + (match.data_source ? ` · ${sourceName(match.data_source)}` : ''))
     .setURL(leetify.matchUrl(match.id))
-    .setDescription(
-      reviews.map((p) => playerBlock(p.review, p.userId, random)).join('\n\n')
-      + `\n\n[View on Leetify](${leetify.matchUrl(match.id)})`,
-    )
+    .setDescription(fitDescription(
+      reviews.map((p) => playerBlock(p.review, p.userId, random)),
+      mates.map((r) => mateBlock(r, random)),
+      `[View on Leetify](${leetify.matchUrl(match.id)})`,
+    ))
     .setFooter(FOOTER);
   if (finished && !Number.isNaN(finished.getTime())) embed.setTimestamp(finished);
   return { embeds: [embed] };

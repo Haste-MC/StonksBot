@@ -96,6 +96,28 @@ const profile = (name, ...ids) => ({ name, recent_matches: ids.map((id) => ({ id
   check('Link "View on Leetify"', json.description.includes('[View on Leetify](https://leetify.com/app/match-details/m1)'));
   check('beide Spieler in einer Meldung', json.description.includes('Anna') && json.description.includes('Ben'));
   check('Discord-Erwähnung, keine für Fluxer', json.description.includes('<@111>') && !json.description.includes('<@fx:'));
+  check('Gegner kommen nicht mit', !json.description.includes('Gegner'));
+
+  console.log('--- Mitspieler ohne Leetify ---');
+  const MATE = '76561198000000005';
+  const m2 = match('m2', [
+    player(ANNA, 'Anna', 2, { leetify_rating: 0.03 }),
+    player(MATE, 'Kollege', 2, { leetify_rating: -0.06 }),
+    player(BEN, 'Ben', 2, { leetify_rating: null }),
+    player(FOE, 'Gegner', 3),
+  ]);
+  check('Mitspieler gefunden, Gegner nicht',
+    cs.teammatesOf(m2, [ANNA]).join() === [MATE, BEN].join(), cs.teammatesOf(m2, [ANNA]).join());
+  const mv = csUi.buildMatchView(m2, [{ steamId: ANNA, userId: '111' }], () => 0).embeds[0].toJSON();
+  check('Abschnitt Mitspieler', mv.description.includes('👥 Mitspieler'));
+  check('Kollege mit Rating und Spruch', mv.description.includes('**Kollege** · Rating **-6.00**')
+    && mv.description.includes(cs.TIERS[4].lines[0].replace('{name}', 'Kollege')), mv.description);
+  check('fehlendes Rating bricht nichts', mv.description.includes('**Ben** · Rating **–**'));
+  check('Link bleibt am Ende', mv.description.endsWith('(https://leetify.com/app/match-details/m2)'));
+  process.env.CS_SHOW_TEAM = 'false';
+  check('abschaltbar', !csUi.buildMatchView(m2, [{ steamId: ANNA, userId: '111' }]).embeds[0].toJSON()
+    .description.includes('Mitspieler'));
+  delete process.env.CS_SHOW_TEAM;
   check('Kartenname hübsch', json.title.includes('Mirage') && json.title.includes('13:9'), json.title);
 
   console.log('--- Verknüpfen ---');

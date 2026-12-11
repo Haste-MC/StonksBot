@@ -26,7 +26,7 @@ aber mit echtem **UnbelievaBoat-Guthaben** über dessen API.
 | `/heist` | Der kriminelle Pfad: planen, vorbereiten, durchziehen. |
 | `/musik` | Deine Musikkarriere: Songs, Releases, Konzerte, Tantiemen. |
 | `/creator [plattform]` | Dein Netzwerk: Twitch, YouTube, Instagram, Twitter. |
-| `/cs verknuepfen\|letztes\|profil\|trennen` | CS2-Auswertungen von Leetify: Rating, K/D, Ränge – mit Kommentar vom Bot. Neue Matches erscheinen automatisch in `CS_DISCORD_CHANNEL`. |
+| `/cs verknuepfen\|letztes\|profil\|trennen` | CS2-Auswertungen von Leetify: Rating, K/D, Ränge – mit Kommentar vom Bot. Neue Matches erscheinen automatisch in `CS_DISCORD_CHANNEL`; Mitspieler im selben Team werden mit ausgewertet, auch ohne Leetify-Konto. |
 | `/leaderboard` | Rangliste – jetzt auch nach **Reichweite**. |
 | `/additem …` | **Admin:** legt einen Neuwagen an (Name, Preis, Marke, Bild, Lager …). |
 | `/removeitem <id>` | **Admin:** löscht einen Artikel. |
