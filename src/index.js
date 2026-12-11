@@ -55,6 +55,10 @@ client.once('clientReady', (c) => {
     relay.announce();
   }
 
+  // CS2-Auswertungen: neue Leetify-Matches verknüpfter Spieler melden.
+  // Ohne Kanal bleibt der Takt aus (siehe cs.js / csFeed.js).
+  require('./csFeed').start();
+
   // Durchsagen: je Sorte eine Zeile, damit man sieht, wo was landet.
   for (const line of relay.announceOverview()) console.log(line);
 

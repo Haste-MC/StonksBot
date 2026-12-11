@@ -18,6 +18,19 @@
  */
 module.exports = [
   {
+    version: '1.44.0',
+    date: '2026-12-11',
+    title: '🎯 CS2-Auswertungen von Leetify',
+    lines: [
+      '🔗 **`/cs verknuepfen`** mit deiner Steam64-ID oder deinem Steam-/Leetify-Profil-Link. Leetify liefert Daten nur für Spieler, die sich dort einmal mit Steam angemeldet haben.',
+      '🎯 **`/cs letztes`** zeigt dein letztes Match: Leetify Rating, K/D/A, DPR, Platz im Team – und einen Spruch vom Bot dazu. Wer carryt, wird gefeiert; wer null Granaten wirft, hört davon.',
+      '👥 **Deine Mitspieler zählen mit.** Im selben Team wie ein Verknüpfter? Dann bekommst du deine Auswertung samt Spruch auch ohne Verknüpfung und ohne Leetify-Konto.',
+      '📊 **`/cs profil`** zeigt Premier, FACEIT, die Leetify-Ratings und deine letzten fünf Matches.',
+      '🌐 **Auch auf Fluxer:** dort heißt es `!cs verknuepfen`, `!cs letztes`, `!cs profil` und `!cs trennen` – die Verknüpfung gilt auf beiden Seiten.',
+      '📣 **Automatisch:** Ist ein CS-Kanal eingerichtet, meldet der Bot neue Matches verknüpfter Spieler von selbst – wer zusammen gespielt hat, landet in einer Meldung. Gepingt wird niemand.',
+    ],
+  },
+  {
     version: '1.43.0',
     date: '2026-10-08',
     title: '🤝 Respekt und Vertrauen: die Beziehung hat jetzt zwei Seiten',

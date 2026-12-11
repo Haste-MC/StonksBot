@@ -289,6 +289,14 @@ src/
   topEcho.js       Antwortet auf `!top` mit unserer Rangliste (Präfix mitlesen)
   casino.js        Reine Spiellogik (Karten, Slots, Roulette, Coinflip)
   casinoPlay.js    Casino-Geldfluss + Blackjack-Rundenverwaltung
+  leetify.js       Leetify-API (CS2): einziger Ort, der dort anfragt; nur
+                   Speicher-Cache, max. 8 h (Leetify-Richtlinien)
+  cs.js            CS2-Auswertung, Kommentar-Sprüche, Takt für neue Matches
+                   (bewusste Ausnahme von §4: Matches passieren außerhalb)
+  csUi.js          Embeds + Befehlslogik für /cs und !cs, immer mit
+                   „Data Provided by Leetify"
+  csFeed.js        Automatische Meldungen an Discord und Fluxer (ein Takt,
+                   auch im Duo-Modus)
 
   commands/        Slash-Command-Definitionen (dünn – rufen die Builder auf)
   data/            Kataloge (Autos, Immobilien, Ausrüstung, Jobs, NPC-Texte)

@@ -74,6 +74,8 @@ npm run start:fluxer
 
 ## Befehle
 
+**CS2:** `!cs verknuepfen <steam-id>` · `!cs letztes [@spieler]` · `!cs profil [@spieler]` · `!cs trennen` (Leetify-Auswertungen, automatische Meldungen mit `CS_FLUXER_CHANNEL`)
+
 **Grundlagen:** `!hilfe` · `!menu` · `!daily` · `!work` · `!kaufen <id>`
 
 **Bereiche** (Kategorie öffnet die Unterauswahl, die Einzelbefehle springen direkt hin):

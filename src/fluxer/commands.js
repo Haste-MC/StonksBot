@@ -174,6 +174,29 @@ const COMMANDS = [
       ({ view: await ui.buildTreasuryView({ guildId, userId }) }),
   },
   {
+    names: ['cs', 'cs2', 'leetify'],
+    info: 'CS2-Auswertung von Leetify: !cs verknuepfen <steam-id> · !cs letztes [@spieler] · !cs profil [@spieler] · !cs trennen',
+    run: async ({ guildId, userId, args, prefix }) => {
+      const SUBS = { verknuepfen: 'verknuepfen', verknüpfen: 'verknuepfen', link: 'verknuepfen',
+        letztes: 'letztes', match: 'letztes', profil: 'profil', profile: 'profil',
+        trennen: 'trennen', unlink: 'trennen' };
+      const sub = SUBS[String(args[0] ?? 'letztes').toLowerCase()];
+      if (!sub) {
+        return { text: `❓ \`${prefix}cs verknuepfen <steam-id>\`, \`${prefix}cs letztes [@spieler]\`, `
+          + `\`${prefix}cs profil [@spieler]\` oder \`${prefix}cs trennen\`` };
+      }
+      let target = null;
+      if ((sub === 'letztes' || sub === 'profil') && args[1]) {
+        target = identity.resolve(guildId, 'fluxer', args[1]);
+        if (!target) return { text: '🕵️ Den kenne ich nicht. Nimm eine Erwähnung oder die ID von jemandem, der hier schon mitspielt.' };
+      }
+      const result = await require('../csUi').handle({
+        sub, guildId, userId, input: args.slice(1).join(' '), target,
+      });
+      return result.view ? { view: result.view } : { text: result.text };
+    },
+  },
+  {
     names: ['top', 'reich', 'reichste'],
     info: 'Reichen-Rangliste: !top [vermögen|bar|bank]',
     run: async ({ guildId, userId, args }) =>
