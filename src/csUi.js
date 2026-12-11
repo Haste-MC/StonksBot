@@ -1,0 +1,131 @@
+const { EmbedBuilder } = require('discord.js');
+const cs = require('./cs');
+const leetify = require('./leetify');
+
+/**
+ * Ansichten für die CS2-Auswertungen. Jede trägt den Quellenhinweis, den
+ * Leetify verlangt: „Data Provided by Leetify" und einen Link „View on Leetify".
+ */
+
+const COLOR = { win: 0x2ecc71, loss: 0xe74c3c, tie: 0x95a5a6, profile: 0xf7a21b };
+const OUTCOME = { win: 'Sieg', loss: 'Niederlage', tie: 'Unentschieden' };
+const FOOTER = { text: 'Data Provided by Leetify · leetify.com' };
+
+/** de_mirage -> Mirage */
+function mapName(raw) {
+  const name = String(raw ?? '?').replace(/^(de|cs|ar)_/, '');
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
+const SOURCES = {
+  matchmaking: 'Matchmaking', premier: 'Premier', faceit: 'FACEIT',
+  wingman: 'Wingman', renown: 'Renown', matchmaking_wingman: 'Wingman',
+};
+const sourceName = (raw) => SOURCES[raw] ?? String(raw ?? '');
+
+const num = (v, digits = 2) => (v == null ? '–' : Number(v).toFixed(digits));
+const mention = (userId) => (userId && !String(userId).startsWith('fx:') ? ` (<@${userId}>)` : '');
+
+/** Der Block eines Spielers in der Match-Meldung. */
+function playerBlock(r, userId, random) {
+  const lines = [
+    `**${r.name}**${mention(userId)} · ${OUTCOME[r.outcome]} ${r.won}:${r.lost}`,
+    `Leetify Rating **${cs.formatRating(r.rating)}** (CT ${cs.formatRating(r.ctRating)} · T ${cs.formatRating(r.tRating)})`,
+    `K/D/A **${r.kills}/${r.deaths}/${r.assists}** · K/D ${num(r.kd)} · DPR ${num(r.dpr, 1)} · HS-Kills ${r.hsKills}`,
+    `Platz ${r.teamRank}/${r.teamSize} im Team · ${r.lobbyRank}/${r.lobbySize} in der Lobby`,
+  ];
+  const quip = cs.comment(r, random);
+  if (quip) lines.push(quip.split('\n').map((l) => `> ${l}`).join('\n'));
+  return lines.join('\n');
+}
+
+/**
+ * Die Match-Meldung, für einen oder mehrere Verknüpfte im selben Match.
+ *
+ * @param players Array<{steamId, userId}>
+ * @returns {{embeds:EmbedBuilder[]}|null}  null, wenn niemand im Match steht
+ */
+function buildMatchView(match, players, random = Math.random) {
+  const reviews = players
+    .map((p) => ({ ...p, review: cs.review(match, p.steamId) }))
+    .filter((p) => p.review);
+  if (!reviews.length) return null;
+
+  const scores = (match.team_scores ?? []).map((t) => t.score);
+  const outcome = reviews[0].review.outcome;
+  const finished = match.finished_at ? new Date(match.finished_at) : null;
+
+  const embed = new EmbedBuilder()
+    .setColor(COLOR[outcome])
+    .setTitle(`🎯 ${mapName(match.map_name)}${scores.length === 2 ? ` · ${scores[0]}:${scores[1]}` : ''}`
+      + (match.data_source ? ` · ${sourceName(match.data_source)}` : ''))
+    .setURL(leetify.matchUrl(match.id))
+    .setDescription(
+      reviews.map((p) => playerBlock(p.review, p.userId, random)).join('\n\n')
+      + `\n\n[View on Leetify](${leetify.matchUrl(match.id)})`,
+    )
+    .setFooter(FOOTER);
+  if (finished && !Number.isNaN(finished.getTime())) embed.setTimestamp(finished);
+  return { embeds: [embed] };
+}
+
+/** Profilübersicht: Ränge, Leetify-Ratings, letzte Matches. */
+function buildProfileView(profile, steamId) {
+  const ranks = profile.ranks ?? {};
+  const rating = profile.rating ?? {};
+  const rankLines = [
+    ranks.premier != null && `Premier **${ranks.premier}**`,
+    ranks.faceit != null && `FACEIT Level **${ranks.faceit}**${ranks.faceit_elo != null ? ` (${ranks.faceit_elo} Elo)` : ''}`,
+    ranks.leetify != null && `Leetify Rating **${cs.formatRating(ranks.leetify)}**`,
+    ranks.wingman != null && `Wingman **${ranks.wingman}**`,
+  ].filter(Boolean);
+
+  const recent = (profile.recent_matches ?? []).slice(0, 5).map((m) => {
+    const score = Array.isArray(m.score) ? ` ${m.score[0]}:${m.score[1]}` : '';
+    const icon = m.outcome === 'win' ? '🟢' : m.outcome === 'loss' ? '🔴' : '⚪';
+    return `${icon} ${mapName(m.map_name)}${score} · ${cs.formatRating(m.leetify_rating)}`;
+  });
+
+  const embed = new EmbedBuilder()
+    .setColor(COLOR.profile)
+    .setTitle(`📊 ${profile.name ?? 'CS2-Profil'}`)
+    .setURL(leetify.profileUrl(steamId))
+    .addFields(
+      { name: 'Ränge', value: rankLines.join('\n') || '–', inline: true },
+      { name: 'Bilanz',
+        value: `${profile.total_matches ?? 0} Matches · ${num((profile.winrate ?? 0) * 100, 0)} % Siege`,
+        inline: true },
+      { name: 'Leetify Ratings',
+        value: `Aim **${num(rating.aim, 1)}** · Positioning **${num(rating.positioning, 1)}** · Utility **${num(rating.utility, 1)}**\n`
+          + `Clutch ${cs.formatRating(rating.clutch)} · Opening ${cs.formatRating(rating.opening)} · `
+          + `CT ${cs.formatRating(rating.ct_leetify)} · T ${cs.formatRating(rating.t_leetify)}` },
+      { name: 'Letzte Matches', value: recent.join('\n') || 'Noch keine Matches bei Leetify.' },
+      { name: '​', value: `[View on Leetify](${leetify.profileUrl(steamId)})` },
+    )
+    .setFooter(FOOTER);
+  return { embeds: [embed] };
+}
+
+/** Warum etwas nicht geklappt hat – in Worten. */
+function errorText(reason) {
+  switch (reason) {
+    case 'vanity':
+      return '❌ Kurz-Links (`steamcommunity.com/id/…`) kann ich nicht auflösen. Nimm deine '
+        + '17-stellige Steam64-ID oder den Link `steamcommunity.com/profiles/7656…` '
+        + '(zu finden z.B. auf steamid.io).';
+    case 'invalid':
+      return '❌ Das sieht nicht nach einer Steam64-ID aus. Gib die 17-stellige Zahl '
+        + '(beginnt mit 7656119…) oder deinen Steam- bzw. Leetify-Profil-Link an.';
+    case 'not_found':
+      return '❌ Leetify kennt dieses Profil nicht. Die API liefert nur Daten für Spieler, '
+        + 'die sich einmal auf leetify.com mit Steam angemeldet haben.';
+    case 'rate_limited':
+      return '⏳ Leetify bremst gerade – versuch es in ein paar Minuten nochmal.';
+    case 'not_linked':
+      return '❌ Noch keine Steam-ID verknüpft. Mach das mit `/cs verknuepfen`.';
+    default:
+      return '❌ Leetify ist gerade nicht erreichbar.';
+  }
+}
+
+module.exports = { buildMatchView, buildProfileView, errorText, mapName };

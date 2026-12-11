@@ -279,6 +279,26 @@ db.exec(`
   );
 `);
 
+
+/*
+ * CS2-Auswertungen über Leetify (src/cs.js).
+ *
+ * Gemerkt wird NUR, wer welche Steam-ID verknüpft hat und welches Match zuletzt
+ * gemeldet wurde – keine Statistiken. Leetifys API-Regeln verbieten, ihre Daten
+ * länger als 8 Stunden vorzuhalten; die Match-ID ist bloß ein Merker gegen
+ * doppelte Meldungen.
+ */
+db.exec(`
+  CREATE TABLE IF NOT EXISTS cs_links (
+    guild_id   TEXT    NOT NULL,
+    user_id    TEXT    NOT NULL,
+    steam_id   TEXT    NOT NULL,
+    last_match TEXT,
+    linked_at  INTEGER NOT NULL,
+    PRIMARY KEY (guild_id, user_id)
+  );
+`);
+
 /*
  * Erfolge.
  *
@@ -1854,6 +1874,19 @@ const stmt = {
   forgetRemoved: db.prepare(
     'DELETE FROM catalog_removed WHERE guild_id = ? AND kind = ? AND name_key = ?'),
 
+  // --- CS2 / Leetify ---
+  csLinkOf: db.prepare(
+    'SELECT user_id, steam_id, last_match, linked_at FROM cs_links WHERE guild_id = ? AND user_id = ?'),
+  csLinks: db.prepare(
+    'SELECT user_id, steam_id, last_match, linked_at FROM cs_links WHERE guild_id = ? ORDER BY linked_at'),
+  setCsLink: db.prepare(
+    `INSERT INTO cs_links (guild_id, user_id, steam_id, last_match, linked_at) VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT (guild_id, user_id) DO UPDATE SET
+       steam_id = excluded.steam_id, last_match = excluded.last_match, linked_at = excluded.linked_at`),
+  setCsLastMatch: db.prepare(
+    'UPDATE cs_links SET last_match = ? WHERE guild_id = ? AND user_id = ?'),
+  clearCsLink: db.prepare('DELETE FROM cs_links WHERE guild_id = ? AND user_id = ?'),
+
   // --- Treppchen (Glückwunsch-Meldung) ---
   podiumOf: db.prepare(
     'SELECT rank, user_id, worth, at FROM podium WHERE guild_id = ? ORDER BY rank'),
@@ -3207,6 +3240,31 @@ function removedNames(guildId, kind) {
 /** Nimmt einen Artikel von der Sperrliste – er darf wieder nachgetragen werden. */
 function forgetRemoved(guildId, kind, name) {
   return stmt.forgetRemoved.run(guildId, String(kind), String(name).toLowerCase()).changes > 0;
+}
+
+/** Die verknüpfte Steam-ID eines Spielers (oder null). */
+function csLinkOf(guildId, userId) {
+  return stmt.csLinkOf.get(guildId, String(userId)) ?? null;
+}
+
+/** Alle verknüpften Spieler einer Welt. */
+function csLinks(guildId) {
+  return stmt.csLinks.all(guildId);
+}
+
+/** Verknüpft (oder ersetzt) die Steam-ID; der Merker fürs letzte Match beginnt neu. */
+function setCsLink(guildId, userId, steamId, lastMatch = null, at = Date.now()) {
+  stmt.setCsLink.run(guildId, String(userId), String(steamId), lastMatch, at);
+}
+
+/** Merkt das zuletzt gemeldete Match. */
+function setCsLastMatch(guildId, userId, matchId) {
+  stmt.setCsLastMatch.run(matchId == null ? null : String(matchId), guildId, String(userId));
+}
+
+/** Löst die Verknüpfung. */
+function clearCsLink(guildId, userId) {
+  return stmt.clearCsLink.run(guildId, String(userId)).changes > 0;
 }
 
 /** Die zuletzt gemerkten Plätze 1–3 der Reichsten. */
@@ -4810,6 +4868,7 @@ module.exports = {
   getClaim, setClaim, clearClaim, assetOwners, hasWallet,
   setTitle, bumpActivity, activityOf, setActivity, peekCriminal,
   podiumOf, setPodium, clearPodium,
+  csLinkOf, csLinks, setCsLink, setCsLastMatch, clearCsLink,
   rememberRemoved, removedNames, forgetRemoved,
   deleteMessage, clearMessages, countDeletable,
   transaction,

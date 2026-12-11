@@ -49,6 +49,23 @@ client.once('clientReady', (c) => {
   // Taktgeber im Bot – warum, steht in wallstreet.js).
   require('./wallstreet').startTicker(identity.world());
 
+  // CS2-Auswertungen: neue Leetify-Matches verknüpfter Spieler melden.
+  // Ohne Kanal bleibt der Takt aus (siehe cs.js).
+  const csChannel = process.env.CS_DISCORD_CHANNEL;
+  if (csChannel) {
+    const cs = require('./cs');
+    const csUi = require('./csUi');
+    cs.startPolling(identity.world(), async ({ match, players }) => {
+      const view = csUi.buildMatchView(match, players);
+      if (!view) return;
+      const channel = await client.channels.fetch(csChannel);
+      // Erwähnungen werden gezeigt, gepingt wird niemand.
+      await channel.send({ ...view, allowedMentions: { parse: [] } });
+    });
+    console.log(`🎯 CS-Auswertungen: neue Matches gehen in Kanal ${csChannel} `
+      + `(alle ${Math.round(cs.POLL_MS / 60000)} Min. geprüft).`);
+  }
+
   relay.register('discord', client);
   if (relay.enabled) {
     console.log('🔗 Kanal-Brücke: Discord-Seite bereit.');
