@@ -154,6 +154,42 @@ const profile = (name, ...ids) => ({ name, recent_matches: ids.map((id) => ({ id
 
   check('trennen', db.clearCsLink(W, 'u-cem') && db.csLinkOf(W, 'u-cem') === null);
 
+  console.log('--- Ein Weg für Discord und Fluxer (csUi.handle) ---');
+  api.profiles[ANNA] = profile('Anna', 'm1');
+  const h1 = await csUi.handle({ sub: 'letztes', guildId: W, userId: 'u-anna' });
+  check('letztes liefert eine Ansicht', !!h1.view, JSON.stringify(h1));
+  const h2 = await csUi.handle({ sub: 'profil', guildId: W, userId: 'u-nobody' });
+  check('unverknüpft -> Hinweis', h2.error && h2.text.includes('verknuepfen'));
+  const h3 = await csUi.handle({ sub: 'verknuepfen', guildId: W, userId: 'fx:zoe', input: BEN });
+  check('Fluxer-Konto kann verknüpfen', !h3.error && db.csLinkOf(W, 'fx:zoe')?.steam_id === BEN, h3.text);
+
+  console.log('--- Fluxer ---');
+  const fxCommands = require('../src/fluxer/commands');
+  const fxCs = fxCommands.find('cs');
+  check('!cs ist registriert', !!fxCs && fxCommands.find('leetify') === fxCs);
+  const fxRes = await fxCs.run({ guildId: W, userId: 'fx:zoe', args: ['letztes'], prefix: '!' });
+  check('!cs letztes liefert eine Ansicht', !!fxRes.view, JSON.stringify(fxRes).slice(0, 200));
+  const fxBad = await fxCs.run({ guildId: W, userId: 'fx:zoe', args: ['quatsch'], prefix: '!' });
+  check('unbekannter Unterbefehl -> Hilfe', fxBad.text?.includes('!cs verknuepfen'));
+  const render = require('../src/fluxer/render');
+  const fxView = csUi.buildMatchView(m1, [{ steamId: BEN, userId: 'fx:zoe' }]);
+  const fxEmbed = render.toMessage(fxView).embed;
+  check('Fluxer-Embed ohne rohe Erwähnung', !fxEmbed.description.includes('<@'), fxEmbed.description.slice(0, 120));
+  check('Fluxer-Embed mit Quellenhinweis', fxEmbed.footer.text.includes('Leetify'));
+
+  console.log('--- Meldung an beide Seiten ---');
+  const relay = require('../src/relay');
+  const sentTo = [];
+  relay.register('discord', { channels: { fetch: async (id) => ({ send: async (m) => sentTo.push(['discord', id, m]) }) } });
+  relay.register('fluxer', { channels: { send: async (id, m) => sentTo.push(['fluxer', id, m]) } });
+  process.env.CS_DISCORD_CHANNEL = 'd-1';
+  process.env.CS_FLUXER_CHANNEL = 'f-1';
+  delete require.cache[require.resolve('../src/csFeed')];
+  await require('../src/csFeed').send({ match: m1, players: [{ steamId: ANNA, userId: 'u-anna' }] });
+  check('Discord bekommt die Meldung', sentTo.some(([p, id, m]) => p === 'discord' && id === 'd-1' && m.embeds?.length));
+  check('Fluxer bekommt die Meldung', sentTo.some(([p, id, m]) => p === 'fluxer' && id === 'f-1' && m.embeds?.[0]?.description));
+  check('niemand wird gepingt', sentTo.every(([, , m]) => m.allowedMentions?.parse?.length === 0));
+
   console.log(`\n${pass} bestanden, ${fail} fehlgeschlagen`);
   process.exit(fail ? 1 : 0);
 })().catch((err) => { console.error(err); process.exit(1); });

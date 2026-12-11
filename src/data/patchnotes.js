@@ -26,6 +26,7 @@ module.exports = [
       '🎯 **`/cs letztes`** zeigt dein letztes Match: Leetify Rating, K/D/A, DPR, Platz im Team – und einen Spruch vom Bot dazu. Wer carryt, wird gefeiert; wer null Granaten wirft, hört davon.',
       '👥 **Deine Mitspieler zählen mit.** Im selben Team wie ein Verknüpfter? Dann bekommst du deine Auswertung samt Spruch auch ohne Verknüpfung und ohne Leetify-Konto.',
       '📊 **`/cs profil`** zeigt Premier, FACEIT, die Leetify-Ratings und deine letzten fünf Matches.',
+      '🌐 **Auch auf Fluxer:** dort heißt es `!cs verknuepfen`, `!cs letztes`, `!cs profil` und `!cs trennen` – die Verknüpfung gilt auf beiden Seiten.',
       '📣 **Automatisch:** Ist ein CS-Kanal eingerichtet, meldet der Bot neue Matches verknüpfter Spieler von selbst – wer zusammen gespielt hat, landet in einer Meldung. Gepingt wird niemand.',
     ],
   },

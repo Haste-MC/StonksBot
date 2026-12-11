@@ -293,7 +293,10 @@ src/
                    Speicher-Cache, max. 8 h (Leetify-Richtlinien)
   cs.js            CS2-Auswertung, Kommentar-Sprüche, Takt für neue Matches
                    (bewusste Ausnahme von §4: Matches passieren außerhalb)
-  csUi.js          Embeds für /cs, immer mit „Data Provided by Leetify"
+  csUi.js          Embeds + Befehlslogik für /cs und !cs, immer mit
+                   „Data Provided by Leetify"
+  csFeed.js        Automatische Meldungen an Discord und Fluxer (ein Takt,
+                   auch im Duo-Modus)
 
   commands/        Slash-Command-Definitionen (dünn – rufen die Builder auf)
   data/            Kataloge (Autos, Immobilien, Ausrüstung, Jobs, NPC-Texte)

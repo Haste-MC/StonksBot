@@ -1,6 +1,8 @@
 const { EmbedBuilder } = require('discord.js');
 const cs = require('./cs');
 const leetify = require('./leetify');
+const db = require('./db');
+const identity = require('./identity');
 
 /**
  * Ansichten für die CS2-Auswertungen. Jede trägt den Quellenhinweis, den
@@ -24,7 +26,8 @@ const SOURCES = {
 const sourceName = (raw) => SOURCES[raw] ?? String(raw ?? '');
 
 const num = (v, digits = 2) => (v == null ? '–' : Number(v).toFixed(digits));
-const mention = (userId) => (userId && !String(userId).startsWith('fx:') ? ` (<@${userId}>)` : '');
+// Discord-Konten als echte Erwähnung, Fluxer-Konten mit Namen (identity.mention).
+const mention = (userId) => (userId ? ` (${identity.mention(userId)})` : '');
 
 /** Der Block eines Spielers in der Match-Meldung. */
 function playerBlock(r, userId, random) {
@@ -154,10 +157,54 @@ function errorText(reason) {
     case 'rate_limited':
       return '⏳ Leetify bremst gerade – versuch es in ein paar Minuten nochmal.';
     case 'not_linked':
-      return '❌ Noch keine Steam-ID verknüpft. Mach das mit `/cs verknuepfen`.';
+      return '❌ Noch keine Steam-ID verknüpft. Mach das mit `/cs verknuepfen` (Fluxer: `!cs verknuepfen`).';
     default:
       return '❌ Leetify ist gerade nicht erreichbar.';
   }
 }
 
-module.exports = { buildMatchView, buildProfileView, errorText, mapName };
+/**
+ * Die Unterbefehle von /cs (Discord) bzw. !cs (Fluxer) an EINER Stelle.
+ *
+ * @param sub     'verknuepfen' | 'letztes' | 'profil' | 'trennen'
+ * @param target  Konto, um das es geht (Standard: der Aufrufer)
+ * @returns {Promise<{view}|{text, error?:boolean}>}
+ */
+async function handle({ sub, guildId, userId, input = '', target = null, targetName = null }) {
+  if (sub === 'verknuepfen') {
+    const result = await cs.link(guildId, userId, input);
+    if (!result.ok) return { text: errorText(result.reason), error: true };
+    return {
+      text: `✅ Verknüpft mit **${result.profile?.name ?? result.steamId}**. `
+        + 'Neue Matches tauchen ab jetzt automatisch auf (sofern ein CS-Kanal eingerichtet ist); '
+        + `das letzte zeigt dir der Befehl „letztes" sofort.\n${leetify.profileUrl(result.steamId)}`,
+    };
+  }
+  if (sub === 'trennen') {
+    const removed = db.clearCsLink(guildId, userId);
+    return removed ? { text: '✅ Verknüpfung gelöst.' } : { text: errorText('not_linked'), error: true };
+  }
+
+  const who = target ?? userId;
+  const row = db.csLinkOf(guildId, who);
+  if (!row) {
+    return {
+      text: target ? `❌ ${targetName ?? identity.mention(target)} hat noch keine Steam-ID verknüpft.`
+        : errorText('not_linked'),
+      error: true,
+    };
+  }
+  try {
+    if (sub === 'profil') {
+      return { view: buildProfileView(await leetify.getProfile(row.steam_id), row.steam_id) };
+    }
+    const { match } = await cs.latestOf(row.steam_id);
+    const view = match && buildMatchView(match, [{ steamId: row.steam_id, userId: who }]);
+    return view ? { view } : { text: 'Bei Leetify ist noch kein Match ausgewertet.' };
+  } catch (err) {
+    if (!err.reason) throw err;
+    return { text: errorText(err.reason), error: true };
+  }
+}
+
+module.exports = { buildMatchView, buildProfileView, errorText, mapName, handle };

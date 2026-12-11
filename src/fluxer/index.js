@@ -58,6 +58,9 @@ client.on(Events.Ready, () => {
     relay.announce();
   }
 
+  // CS2-Auswertungen (läuft im Duo-Modus trotzdem nur einmal, siehe csFeed.js).
+  require('../csFeed').start();
+
   // Durchsagen: je Sorte eine Zeile, damit man sieht, wo was landet.
   for (const line of relay.announceOverview()) console.log(line);
 
